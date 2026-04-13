@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
     const message = await client.messages.create({
       model: "claude-sonnet-4-5",
       max_tokens: 1024,
+      system: "You are a real estate investment analyst. Always respond with valid JSON only — no markdown, no code blocks, no explanation.",
       messages: [
         {
           role: "user",
@@ -34,7 +35,13 @@ export async function POST(req: NextRequest) {
       throw new Error("Unexpected response type from Anthropic API");
     }
 
-    const analysis: AnalysisResult = JSON.parse(rawContent.text);
+    // Strip markdown code blocks if the model wrapped the JSON anyway
+    let text = rawContent.text.trim();
+    if (text.startsWith("```")) {
+      text = text.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim();
+    }
+
+    const analysis: AnalysisResult = JSON.parse(text);
     return NextResponse.json(analysis);
   } catch (err: unknown) {
     if (err instanceof SyntaxError) {
